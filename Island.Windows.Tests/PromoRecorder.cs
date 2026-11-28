@@ -29,6 +29,8 @@ internal static class PromoRecorder
     static Stream? _ffIn;
     static readonly Stopwatch _sw = new();
     static readonly List<double> _times = new();
+    static readonly List<int> _widths = new();
+    static readonly Dictionary<string, double[]> _targets = new();
     static readonly List<object> _marks = new();
     static readonly List<string> _log = new();
     static bool _recording, _musicOn;
@@ -117,6 +119,7 @@ internal static class PromoRecorder
             if (n > 0) Buffer.BlockCopy(_tmp, y * stride + sx * 4, _canvas, (y * CW + dx) * 4, n * 4);
         _ffIn!.Write(_canvas, 0, _canvas.Length);
         _times.Add(_sw.Elapsed.TotalMilliseconds);
+        _widths.Add(pw);
     }
 
     static void SimulateAudio()
@@ -214,7 +217,7 @@ internal static class PromoRecorder
             catch (Exception ex) { Console.Error.WriteLine(ex); code = 1; }
             finally
             {
-                File.WriteAllText(Path.Combine(_out, "timeline.json"), JsonSerializer.Serialize(new { times = _times, marks = _marks, log = _log }));
+                File.WriteAllText(Path.Combine(_out, "timeline.json"), JsonSerializer.Serialize(new { times = _times, widths = _widths, targets = _targets, marks = _marks, log = _log }));
                 app.Shutdown();
             }
         };
@@ -226,7 +229,7 @@ internal static class PromoRecorder
     {
         CompositionTarget.Rendering += OnRendering;
         _win = new MainWindow();
-        _content = (FrameworkElement)_win.Content;
+        _content = _win;   // render the whole transparent window: the pill stays centred and jelly overshoot is not clipped
         Detach(_win, "_weather", "Changed");
         Detach(_win, "_media", "Changed");
         Set(_win, "_modalOpen", true);       // never auto-collapse because CI focus changes
@@ -273,6 +276,16 @@ internal static class PromoRecorder
         Call(_win, "Expand");
         await Wait(4800);
 
+        foreach (var name in new[] { "TabHome", "TabClip", "TabApps", "TabSystem", "TabLink", "TabSet" })
+        {
+            try
+            {
+                var el = (FrameworkElement)Get(_win, name)!;
+                var c = el.TranslatePoint(new Point(el.ActualWidth / 2, el.ActualHeight / 2), _win);
+                _targets[name] = new[] { c.X, c.Y, el.ActualWidth, el.ActualHeight, _win.ActualWidth };
+            }
+            catch (Exception ex) { Log("target " + name + ": " + ex.Message); }
+        }
         var tabs = new[] { ("clip", "TabClip", 3600), ("apps", "TabApps", 4600), ("system", "TabSystem", 0), ("phone", "TabLink", 3800), ("settings", "TabSet", 3400) };
         foreach (var (mark, tab, ms) in tabs)
         {
