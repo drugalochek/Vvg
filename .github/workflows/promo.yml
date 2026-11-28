@@ -1,0 +1,35 @@
+name: Promo recording (real UI)
+on:
+  push:
+    branches: [promo/real-ui]
+  workflow_dispatch:
+concurrency:
+  group: promo-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  record:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Install ffmpeg
+        run: choco install ffmpeg -y --no-progress
+      - name: Build
+        run: dotnet build Island.Windows.Tests/Island.Windows.Tests.csproj -c Release
+      - name: Record real MainWindow and SnipWindow
+        timeout-minutes: 15
+        run: |
+          $env:PROMO_FFMPEG = (Get-Command ffmpeg).Source
+          dotnet run --no-build --project Island.Windows.Tests/Island.Windows.Tests.csproj -c Release -- --promo promo-out promo-assets
+          Get-ChildItem promo-out | Format-Table Name, Length
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: promo-out
+          path: promo-out/
+          retention-days: 3
+          compression-level: 1

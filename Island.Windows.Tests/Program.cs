@@ -298,6 +298,7 @@ internal static class Program
         if (args.Length == 1 && args[0] == "--window-probe") return RunWindowProbe();
         if (args.Length == 1 && args[0] == "--bare-window-probe") return RunWindowProbe(true);
         if (args.Length == 1 && args[0] == "--internet-task") return TestInternetTask();
+        if (args.Length == 3 && args[0] == "--promo") return PromoRecorder.Run(args[1], args[2]);
         try
         {
             // Load the production compiled resources, without invoking Moku's OnStartup,
