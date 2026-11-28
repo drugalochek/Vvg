@@ -157,6 +157,20 @@ internal static class PromoRecorder
 
     static Task Wait(int ms) => Task.Delay(ms);
 
+    static void SaveHero(string name)
+    {
+        try
+        {
+            const double K = 8;
+            var rtb = new RenderTargetBitmap((int)Math.Ceiling(_win.ActualWidth * K), (int)Math.Ceiling(_win.ActualHeight * K), 96 * K, 96 * K, PixelFormats.Pbgra32);
+            rtb.Render(_win);
+            var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(rtb));
+            using var fs = File.Create(Path.Combine(_out, name)); enc.Save(fs);
+            Log($"hero {name} {rtb.PixelWidth}x{rtb.PixelHeight} @ {_sw.Elapsed.TotalMilliseconds:F0} ms");
+        }
+        catch (Exception ex) { Log("hero failed: " + ex.Message); }
+    }
+
     // ------------------------------------------------------------------ setup
     static void WriteSettings(string root)
     {
@@ -260,7 +274,9 @@ internal static class PromoRecorder
         _recording = true;
         Mark("show");
         _win.Show();
-        await Wait(3000);
+        await Wait(1250);
+        SaveHero("hero.png");        // a sharp 8x still of the real intro circle for the big centred opening shot
+        await Wait(1750);
 
         Mark("weather");
         Call(_win, "ApplyWeather", new WeatherInfo(WeatherKind.PartlyCloudy, true, 21));
